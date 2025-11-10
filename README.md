@@ -103,7 +103,7 @@ gold_recovery_analysis_ML/
    source .venv/bin/activate  # o .venv\Scripts\activate en Windows
    ```
 
-`````
+
 
 2. Instalar dependencias:
 
