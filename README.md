@@ -10,7 +10,7 @@ El modelo busca optimizar el control del proceso al estimar las variables objeti
 
 La métrica oficial de evaluación es **sMAPE (Symmetric Mean Absolute Percentage Error)**, y el puntaje total combina ambas predicciones:
 
-> sMAPE_final = 25% × sMAPE(rougher) + 75% × sMAPE(final)
+> sMAPE_combined = 0.25 × sMAPE(rougher) + 0.75 × sMAPE(final)
 
 ---
 
@@ -52,20 +52,31 @@ Cada modelo fue evaluado mediante:
 
 ### Resultados y Métricas
 
-- **Mejor modelo Rougher:** Árbol de Decisión (sMAPE ≈ 6.8%)
-- **Mejor modelo Final:** Bosque Aleatorio (sMAPE ≈ 6.4%)
-- **Baseline (Dummy):** sMAPE ≈ 11.3%
-- **Mejora global:** reducción del error ≈ **42%**
-- Las predicciones se mantienen dentro de rangos físicos (0–100%) y muestran distribuciones coherentes con el proceso real.
+Los objetivos `final.output.recovery` (Final Recovery) y `rougher.output.recovery` (Rougher Recovery) se predicen por separado. Las salidas guardadas del notebook reportan los siguientes resultados de validación cruzada utilizados para seleccionar modelos.
+
+| Objetivo o agregado | Modelo | sMAPE de selección por CV |
+| --- | --- | --- |
+| Final Recovery | Bosque Aleatorio | 6.47% |
+| Rougher Recovery | Árbol de Decisión | 6.84% |
+| Combinado, 25% Rougher + 75% Final | Modelos seleccionados por objetivo | 6.57% |
+| Combinado, 25% Rougher + 75% Final | DummyRegressor con predicción de la media por objetivo | 11.29% |
+
+La comparación 6.57% frente a 11.29% usa el mismo agregado ponderado. El 11.29% corresponde al baseline combinado y no es el baseline individual de Final o Rougher. Menor sMAPE indica menor error.
+
+Los modelos y el Dummy usan las mismas características, objetivos, métrica y particiones de `KFold(n_splits=5, shuffle=True, random_state=12345)`. Los modelos ajustados se seleccionaron mediante `GridSearchCV.best_score_` y comparación de familias sobre esos mismos folds. El Dummy se evaluó mediante `cross_val_score`. Esta comparación describe los resultados de selección por CV y puede ser optimista tras elegir hiperparámetros y modelos.
+
+No se reporta sMAPE sobre un conjunto de prueba independiente ni una evaluación externa mediante CV anidada. El notebook genera predicciones sobre test y examina sus distribuciones, pero no calcula allí el error respecto a valores reales. Por ello se omite la anterior afirmación de mejora porcentual y no se presenta esta tabla como rendimiento independiente de prueba.
+
+La evidencia está en [el notebook](notebook/gold_recovery_analysis_ml.ipynb), usando índices de celda JSON desde cero: 65 para la ponderación, 67 para los folds, 72 y 74 para los objetivos, 77–79 para el Dummy y 80–81 para la selección y el combinado. Los valores son las salidas guardadas, sin recalcular el agregado a partir de cifras redondeadas.
 
 ---
 
 ## Conclusiones
 
-- El modelo demuestra **alta capacidad predictiva** y **consistencia industrial**.
-- Se validó la comparabilidad entre conjuntos y la robustez de los modelos bajo CV.
-- El sistema puede emplearse como apoyo para **detectar desviaciones operativas** o ajustar reactivos en tiempo real.
-- Los resultados sugieren que los **procesos con baja recuperación** podrían identificarse automáticamente para optimización futura.
+- La selección por CV favorece un Árbol de Decisión para Rougher Recovery y un Bosque Aleatorio para Final Recovery.
+- El sMAPE combinado de selección es menor que el del Dummy combinado bajo los folds documentados.
+- Para estimar el rendimiento independiente, hace falta evaluar los modelos seleccionados sobre datos reservados o mediante una evaluación externa que separe selección y evaluación.
+- El apoyo al control del proceso es una aplicación potencial que requiere validación operativa adicional. Estos resultados no demuestran mejoras industriales realizadas.
 
 ---
 
@@ -104,7 +115,6 @@ gold_recovery_analysis_ML/
    ```
 
 
-
 2. Instalar dependencias:
 
    ```bash
@@ -128,7 +138,7 @@ The goal is to optimize process control by accurately estimating:
 - `final.output.recovery`
 
 The evaluation metric is **sMAPE (Symmetric Mean Absolute Percentage Error)**:
-> sMAPE_final = 25% × sMAPE(rougher) + 75% × sMAPE(final)
+> sMAPE_combined = 0.25 × sMAPE(rougher) + 0.75 × sMAPE(final)
 
 ---
 
@@ -164,19 +174,33 @@ Each model used:
 - **GridSearchCV** for hyperparameter tuning.
 
 ### Results
-- **Best Rougher model:** Decision Tree (sMAPE ≈ 6.8%)
-- **Best Final model:** Random Forest (sMAPE ≈ 6.4%)
-- **Baseline (Dummy):** sMAPE ≈ 11.3%
-- **Overall improvement:** ≈ **42% error reduction**
-- Predictions remain within physical limits (0–100%) and are statistically coherent.
+
+The targets `final.output.recovery` (Final Recovery) and `rougher.output.recovery` (Rougher Recovery) are predicted separately. Saved notebook outputs report the following cross-validation results used for model selection.
+
+| Target or aggregate | Model | Selection CV sMAPE |
+| --- | --- | --- |
+| Final Recovery | Random Forest | 6.47% |
+| Rougher Recovery | Decision Tree | 6.84% |
+| Combined, 25% Rougher + 75% Final | Selected model for each target | 6.57% |
+| Combined, 25% Rougher + 75% Final | Mean-prediction DummyRegressor for each target | 11.29% |
+
+The 6.57% versus 11.29% comparison uses the same weighted aggregate. The 11.29% value is the combined baseline, not the baseline for either individual target. Lower sMAPE indicates lower error.
+
+Models and Dummy baselines use the same features, targets, scorer and `KFold(n_splits=5, shuffle=True, random_state=12345)` splits. Tuned models were selected using `GridSearchCV.best_score_` and model-family comparisons on those same folds. Dummy scores use `cross_val_score`. This is a descriptive comparison of selection CV results and may be optimistic after hyperparameter and model selection.
+
+The notebook does not report held-out test sMAPE or an outer evaluation using nested CV. It generates test predictions and examines their distributions without calculating test error against observed targets. The earlier percentage-improvement claim is therefore omitted. This table does not establish independent test performance.
+
+Evidence is in [the notebook](notebook/gold_recovery_analysis_ml.ipynb), using zero-based JSON cell indexes: 65 for weights, 67 for folds, 72 and 74 for target scores, 77–79 for Dummy scores, and 80–81 for selection and combined scores. Values reproduce saved outputs rather than recomputing the aggregate from rounded target scores.
 
 ---
 
 ## Conclusions
-- The models achieved **strong predictive accuracy** and **industrial consistency**.
-- Dataset comparability and cross-validation robustness were verified.
-- The framework can support **operational monitoring** and **reactive control optimization**.
-- Future improvements may include variable importance analysis or SHAP interpretability.
+
+- Selection CV favors Decision Tree for Rougher Recovery and Random Forest for Final Recovery.
+- The selected-model combined sMAPE is lower than the combined Dummy score under the documented folds.
+- Independent performance estimation requires evaluation on reserved data or an outer procedure separating model selection from evaluation.
+- Process monitoring is a potential application that requires operational validation. These results do not demonstrate realized industrial improvements.
+- Future analysis could examine feature importance or SHAP explanations.
 
 ---
 
@@ -189,7 +213,7 @@ Each model used:
 ---
 
 ## Project Structure
-````markdown
+```text
 
 gold_recovery_analysis_ML/
 ├─ data/
@@ -202,7 +226,7 @@ gold_recovery_analysis_ML/
 ├─ LICENSE
 └─ README.md
 
-`````
+```
 
 ---
 
@@ -214,13 +238,11 @@ gold_recovery_analysis_ML/
    source .venv/bin/activate  # Windows: .venv\Scripts\activate
    ```
 
-````
-
 2. Install dependencies:
 
    ```bash
    pip install -r requirements.txt
-````
+   ```
 
 3. Open the notebook:
 
